@@ -1,0 +1,56 @@
+{
+  "shift_id": "2026-11-26-L3",
+  "as_of": 12,
+  "capacity": 6,
+  "release_line": 34,
+  "orders": [
+    {
+      "key": "H-1001",
+      "cohort": "甲区",
+      "forecast": 41.5,
+      "promise_start": 8,
+      "promise_end": 20,
+      "receipts": [
+        {"receipt_id": "R-1", "verified": true, "pickup_sign": true, "kind": "pickup", "received_at": 11}
+      ]
+    },
+    {
+      "key": "H-1002",
+      "cohort": "甲区",
+      "forecast": 47.0,
+      "receipts": [
+        {"receipt_id": "R-2", "verified": true, "received_at": 9},
+        {"receipt_id": "R-3", "verified": true, "received_at": 10}
+      ]
+    },
+    {
+      "key": "H-1003",
+      "cohort": "乙区",
+      "forecast": 52.2,
+      "receipts": [
+        {"receipt_id": "R-4", "verified": true},
+        {"receipt_id": "R-5", "verified": false}
+      ]
+    },
+    {
+      "key": "H-1004",
+      "cohort": "乙区",
+      "forecast": 18.4,
+      "receipts": []
+    },
+    {
+      "key": "H-1005",
+      "cohort": "丙区",
+      "forecast": 38.0,
+      "promise_end": 9,
+      "as_of": 12,
+      "receipts": [
+        {"receipt_id": "R-6", "verified": true, "pickup_sign": true}
+      ]
+    }
+  ],
+  "waitlist": [
+    {"key": "W-2001", "rank": 1},
+    {"key": "W-2002", "rank": 2}
+  ]
+}

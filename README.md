@@ -16,4 +16,10 @@ docker compose exec -T app pytest -q
 docker compose down --remove-orphans
 ```
 
+班结时另可生成交给下一班的《候补晋级册》：按“已核实取件迹象 + 承诺窗”保护留架，仅对“预测跨过释放线且无未核实回执”的单释放，并导出裁决依据；班结后回执只入下一班待核，同单重跑/恢复不重复占容量，交接原子切换、失败回滚旧版，覆盖前完整快照进审计，清册可对账。
+
+```sh
+python -m shelfhold.entry handover --input sample_data/shift_handover_sample.json --output-basis /tmp/basis.json
+```
+
 [字段和时间窗](docs/SPEC.md) · [模块与回归表](docs/DEPTH.md) · [HTTP 与自备数据](docs/RUNBOOK.md)

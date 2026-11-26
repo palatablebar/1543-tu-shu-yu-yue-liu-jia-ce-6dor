@@ -16,6 +16,7 @@ AI/ML · 传统ML · 中型
 | M6 | 借阅分组 | 差异定位和外推审查 | `src/shelfhold/reading_mix/service.py` | `tests/test_reading_mix.py` |
 | M7 | 释放复核 | 硬规则与额度分配 | `src/shelfhold/release_review/service.py` | `tests/test_release_review.py` |
 | M8 | 留架清册 | 单据及额度证据 | `src/shelfhold/hold_catalogue/service.py` | `tests/test_hold_catalogue.py` |
+| M9 | 候补晋级与交接 | 证据裁决、幂等容量、原子切换/回滚、审计恢复与对账 | `src/shelfhold/shift_handover/service.py` | `tests/test_shift_handover_lane.py` |
 
 ## 深度登记
 
@@ -30,3 +31,8 @@ AI/ML · 传统ML · 中型
 | TRAP-44 | 校准样本不足 | 分派前转人工判读并保留原因 | `src/shelfhold/tail_replay/service.py` | `tests/test_tail_replay.py::test_empty_calibration_requires_review` |
 | TRAP-53 | 单条推断与混批 | 复用冻结参数，各条估计完全一致 | `src/shelfhold/shelf_survival/service.py` | `tests/test_shelf_survival.py::test_input_batch_invariance` |
 | TRAP-54 | 特征版本与模型不配对 | 拒绝继续推断并要求重拟合 | `src/shelfhold/shelf_survival/service.py` | `tests/test_shelf_survival.py::test_mismatched_model_input_version_fails` |
+| TRAP-61 | 承诺保护与释放门同时成立 | 已核实取件迹象且在承诺窗者优先留架 | `src/shelfhold/shift_handover/adjudication.py` | `tests/test_shift_handover_lane.py::test_verified_pickup_inside_promise_window_is_retained_even_over_line` |
+| TRAP-62 | 未核实回执与跨线预测并存 | 未核实回执数非零不得释放 | `src/shelfhold/shift_handover/adjudication.py` | `tests/test_shift_handover_lane.py::test_unverified_receipt_blocks_release_even_when_forecast_crosses` |
+| TRAP-63 | 同单重跑/恢复 | 容量按唯一单号派生，交接按内容指纹幂等 | `src/shelfhold/shift_handover/store.py` | `tests/test_shift_handover_lane.py::test_rerun_handover_does_not_duplicate_commit_or_capacity` |
+| TRAP-64 | 原子切换中途失败 | 指针替换失败恢复旧版，旧戳仍可读 | `src/shelfhold/shift_handover/store.py` | `tests/test_shift_handover_lane.py::test_atomic_switch_failure_restores_old_version` |
+| TRAP-65 | 覆盖后旧册不可恢复 | 覆盖前完整快照与损坏原文留在哈希链审计 | `src/shelfhold/shift_handover/store.py` | `tests/test_shift_handover_lane.py::test_overwritten_book_snapshot_survives_in_audit` |

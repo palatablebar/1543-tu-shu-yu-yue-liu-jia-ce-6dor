@@ -15,4 +15,18 @@
 docker compose exec -T app python -m shelfhold.entry evaluate --input sample_data/hold_slips_sample.json --capacity 9
 ```
 
+## 候补晋级册与下班交接
+
+班结后用 `handover` 子命令生成《候补晋级册》、导出裁决依据并做原子交接；样例见 `sample_data/shift_handover_sample.json`。
+
+```sh
+python -m shelfhold.entry handover \
+  --input sample_data/shift_handover_sample.json \
+  --store /tmp/shelfhold-handover \
+  --output-basis /tmp/basis.json
+```
+
+无状态 HTTP：`POST /api/shelfhold/handover/adjudicate` 提交 `orders`/`waitlist`/`capacity`/`as_of`，返回 `book` 与 `basis`；`GET /api/shelfhold/handover/policy` 返回裁决规则。班结后补到的回执只会进入下一班 `pending.jsonl` 待核队列，不会改写 `current.json`；切换失败用 `recover()` 从最近提交或审计快照恢复旧版，`reconcile()` 对账。
+
+
 在网页筛选单号、作业区或原因，点击结果中的单号查看完整字段与处置证据。下载 JSON 可检视结果、对照原始资料摘要和模型特征版本。

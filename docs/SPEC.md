@@ -63,3 +63,39 @@
 ### 留架回访安排
 
 示例馆周一闭馆，其他日期每日 10–19 点开放。到期和回访均落在开馆时间，延期、送达延迟和后续顺位保留在复核联。单据表示当日中午快照。 在派发环节展开现场安排，或从关联单据回查实际读数。
+
+## 候补晋级册与班次交接（M9）
+
+班结时由本班预约回执生成可交给下一班的《候补晋级册》，逐条写明 `继续留架` 或 `释放`，并导出可复算的裁决依据。实现位于 `src/shelfhold/shift_handover/`（`adjudication.py` 纯裁决、`store.py` 原子交接/审计/恢复、`service.py` 导出与别名）。
+
+### 证据裁决顺序
+
+释放线默认 `34`（与 `release_review` 的 `RISK_CUTOFF` 一致），可用 `release_line` 覆盖；“跨过”按 `forecast >= release_line`（含边界，与全仓 `estimate >= 34` 一致）。承诺窗为闭区间 `[promise_start, promise_end]`，裁决时刻 `as_of == promise_end` 仍算在窗内。
+
+| 优先级 | 条件（全部成立） | 裁决 | 原因码 |
+|---:|---|---|---|
+| 1 | 有**已核实取件迹象** 且 `as_of` 仍在**承诺窗** | `继续留架` | `PICKUP_PROMISE_HELD` |
+| 2 | `forecast` 跨过释放线 且 **未核实回执数为 0** | `释放` | `RELEASE_LINE_CROSSED` |
+| 3 | 有未核实回执 | `继续留架` | `UNVERIFIED_RECEIPT` |
+| 3 | 预测未过线 / 缺预测 | `继续留架` | `FORECAST_BELOW_LINE` / `FORECAST_UNAVAILABLE`（转人工） |
+
+第 1 条优先于第 2 条：即便预测过线且回执已核实，已承诺且在窗内的取件顺序仍须保住。已核实取件迹象但承诺窗已过时，保护解除，回到第 2 条释放门。未核实的取件迹象既不能触发保护，又会计入“未核实回执”挡住释放。
+
+容量按**唯一单号 + 所需工位单位**（`units/cost/slots`，缺省 1）派生：`capacity = 继续留架单位 + 新晋级单位 + 空架`。释放单腾出架位后，候补队列按给定 `rank/顺位`（无显式顺位则按传入顺序）晋级；队首放不下时不越级后面的单。证据可释放单全部释放以提升周转；若全部可释放单释放后仍放不下受保护单，记 `shortage_units` 并在对账时判为不平，要求加架/人工。
+
+### 班结后回执、幂等与原子交接
+
+- 班结/交接后再写入的回执**不改写当前清册**，只生成 `PendingRecord`（状态 `待核`，带 `target_shift`）进入下一班待核队列 `pending.jsonl`。
+- 同一单号重复 `reserve/occupy/promote` 只占一次容量；清册容量由唯一键求和派生，重跑同一 `shift_id + stamp` 的交接只产生一条 `HANDOVER_COMMITTED` 审计。
+- `HandoverStore(root)` 写不可变版本 `versions/*.json`，覆盖 `current.json` 前先把旧指针与**旧册完整快照**写入哈希链审计 `audit.jsonl`，再以临时文件 + `os.replace` **原子切换**指针。切换/回读失败时把旧指针原子写回并原样抛出异常，旧版始终可 `load_current()`。
+- `recover()` 依次尝试：当前指针所指版本 → 最近一次 `HANDOVER_COMMITTED` 审计完整快照 → `versions/` 最新可读版 → 任意审计中的旧册快照；损坏/被覆盖且不可读的原文以 `CORRUPT_VERSION_PRESERVED` 留在审计。`reconcile()` 核对单据分流、唯一单号、晋级唯一、容量守恒与审计链。
+
+```sh
+python -m shelfhold.entry handover \
+  --input sample_data/shift_handover_sample.json \
+  --store /tmp/handover-store \
+  --output-book /tmp/book.json --output-basis /tmp/basis.json
+```
+
+无状态裁决接口：`POST /api/shelfhold/handover/adjudicate`（请求体同 `build_book` 关键字），`GET /api/shelfhold/handover/policy` 返回裁决规则。
+

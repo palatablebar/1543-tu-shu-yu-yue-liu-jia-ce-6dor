@@ -80,6 +80,8 @@ def make_app():
     configured.config.update(MAX_CONTENT_LENGTH=1_500_000)
     configured.json.sort_keys=False
     configured.register_blueprint(routes)
+    from .shift_handover.web import handover_routes
+    configured.register_blueprint(handover_routes)
     configured.register_error_handler(RequestEntityTooLarge,lambda _:failure('导入批次超过 1.5 MB',413,'PAYLOAD_TOO_LARGE'))
     return configured
 
@@ -97,11 +99,54 @@ def main():
     local.add_argument('--strategy',choices=('balanced','focus'),default='balanced')
     local.add_argument('--input',type=Path)
     local.add_argument('--output',type=Path)
+    handover_cmd=commands.add_parser('handover', help='生成候补晋级册并导出裁决依据')
+    handover_cmd.add_argument('--input',type=Path)
+    handover_cmd.add_argument('--capacity',type=int,default=12)
+    handover_cmd.add_argument('--as-of',type=int,default=None)
+    handover_cmd.add_argument('--release-line',type=float,default=34.0)
+    handover_cmd.add_argument('--shift',default='current-shift')
+    handover_cmd.add_argument('--waitlist',type=Path)
+    handover_cmd.add_argument('--store',type=Path,default=None)
+    handover_cmd.add_argument('--output-book',type=Path)
+    handover_cmd.add_argument('--output-basis',type=Path)
     action=parser.parse_args()
     if action.operation=='serve':
         from waitress import serve
         CACHE()
         serve(app,listen=f'0.0.0.0:{action.port}',threads=4)
+    elif action.operation=='handover':
+        try:
+            from .shift_handover import build_book, HandoverStore
+            from .shift_handover.service import export_ruling_basis, write_json
+            if action.input is not None:
+                payload=json.loads(action.input.read_text(encoding='utf-8'))
+                if isinstance(payload,dict):
+                    orders=payload.get('orders',payload.get('records',()))
+                    waitlist=payload.get('waitlist',payload.get('queue',()))
+                    capacity=payload.get('capacity',action.capacity)
+                    as_of=payload.get('as_of',action.as_of)
+                    shift=payload.get('shift_id',payload.get('shift',action.shift))
+                else:
+                    orders,waitlist,capacity,as_of,shift=payload,(),action.capacity,action.as_of,action.shift
+            else:
+                orders,waitlist,capacity,as_of,shift=(),(),action.capacity,action.as_of,action.shift
+            if action.waitlist is not None:
+                waitlist=json.loads(action.waitlist.read_text(encoding='utf-8'))
+            book=build_book(orders,waitlist=waitlist or (),capacity=capacity,as_of=as_of,
+                           release_line=action.release_line,shift_id=shift)
+            if action.store is not None:
+                book.reconcile().raise_if_unbalanced()
+                HandoverStore(action.store).handover(book)
+            if action.output_book is not None:
+                write_json(action.output_book,book.to_dict())
+            basis=export_ruling_basis(book)
+            if action.output_basis is not None:
+                write_json(action.output_basis,basis)
+            if action.output_book is None and action.output_basis is None:
+                print(json.dumps({'book':book.to_dict(),'basis':basis},
+                                 ensure_ascii=False,allow_nan=False,indent=2))
+        except (ValueError,OSError,ArithmeticError) as failure:
+            parser.error(str(failure))
     else:
         try:
             limits=seating(action.capacity,action.strategy)
